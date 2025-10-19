@@ -365,12 +365,62 @@ class OpenCVCamera(Camera):
 
         processed_image = image
         if requested_color_mode == ColorMode.RGB:
-            processed_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            processed_image = cv2.cvtColor(processed_image, cv2.COLOR_BGR2RGB)
 
         if self.rotation in [cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE, cv2.ROTATE_180]:
             processed_image = cv2.rotate(processed_image, self.rotation)
 
+        # Optional resize with padding to target dimensions (e.g., 224x224)
+        if getattr(self.config, "resize_with_padding", None) is not None:
+            target_w, target_h = self.config.resize_with_padding
+            pad_value = getattr(self.config, "pad_value", 0)
+            processed_image = self._resize_with_pad_np(processed_image, target_w, target_h, pad_value)
+
         return processed_image
+
+    @staticmethod
+    def _resize_with_pad_np(image: np.ndarray, width: int, height: int, pad_value: int = 0) -> np.ndarray:
+        """
+        Resize an HxWxC image to fit within (height, width) while preserving aspect ratio,
+        then pad symmetrically to center the image in the output canvas.
+
+        Args:
+            image: Input image as uint8/float ndarray with shape (H, W, C).
+            width: Target width in pixels.
+            height: Target height in pixels.
+            pad_value: Scalar value used for padding areas.
+
+        Returns:
+            np.ndarray: Image of shape (height, width, C).
+        """
+        if image.ndim != 3:
+            raise ValueError(f"(h,w,c) expected, but got {image.shape}")
+
+        cur_h, cur_w = image.shape[:2]
+        if cur_h == 0 or cur_w == 0:
+            raise ValueError(f"Invalid image size {image.shape}")
+
+        ratio = max(cur_w / width, cur_h / height)
+        resized_h = int(round(cur_h / ratio))
+        resized_w = int(round(cur_w / ratio))
+
+        # OpenCV expects size as (width, height)
+        resized = cv2.resize(image, (resized_w, resized_h), interpolation=cv2.INTER_LINEAR)
+
+        pad_h = height - resized_h
+        pad_w = width - resized_w
+
+        # Calculate padding for each side to center the image
+        pad_top = pad_h // 2
+        pad_bottom = pad_h - pad_top
+        pad_left = pad_w // 2
+        pad_right = pad_w - pad_left
+
+        # Create canvas and paste resized image in the center
+        channels = resized.shape[2]
+        canvas = np.full((height, width, channels), fill_value=pad_value, dtype=resized.dtype)
+        canvas[pad_top:height-pad_bottom, pad_left:width-pad_right, :] = resized
+        return canvas
 
     def _read_loop(self):
         """

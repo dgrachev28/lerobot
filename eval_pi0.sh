@@ -1,0 +1,14 @@
+python -m lerobot.async_inference.robot_client \
+    --server_address=k8s-default-dgradev1-0d38848a72-3fc82a853e4d8c72.elb.eu-west-2.amazonaws.com:9005 \
+    --robot.type=so101_follower \
+    --robot.port=/dev/tty.usbmodem5AB90651711 \
+    --robot.id=den_arm \
+    --robot.cameras="{ front: {type: opencv, index_or_path: 0, width: 1920, height: 1080, fps: 30, resize_with_padding: [224, 224], pad_value: 0}}" \
+    --task="Pick red cube" \
+    --policy_type=pi05 \
+    --pretrained_name_or_path=dgra-skl/pi05_one_cube \
+    --policy_device=cuda \
+    --actions_per_chunk=50 \
+    --chunk_size_threshold=0.0 \
+    --aggregate_fn_name=weighted_average \
+    --debug_visualize_queue_size=False

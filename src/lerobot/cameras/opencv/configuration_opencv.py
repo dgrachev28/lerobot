@@ -55,6 +55,10 @@ class OpenCVCameraConfig(CameraConfig):
     color_mode: ColorMode = ColorMode.RGB
     rotation: Cv2Rotation = Cv2Rotation.NO_ROTATION
     warmup_s: int = 1
+    # When set, resize frames to (width, height) with padding to preserve aspect ratio.
+    resize_with_padding: tuple[int, int] | None = None
+    # Padding pixel value used when `resize_with_padding` is set. RGB/BGR use same scalar.
+    pad_value: int = 0
 
     def __post_init__(self):
         if self.color_mode not in (ColorMode.RGB, ColorMode.BGR):
